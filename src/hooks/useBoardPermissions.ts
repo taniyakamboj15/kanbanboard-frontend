@@ -19,10 +19,11 @@ export const useBoardPermissions = () => {
   const canDeleteBoard = isOwner;
   const canUpdateBoard = isOwner || isAdmin;
 
-  // Add Column is similar to Board Update or Task Create?
-  // Usually board structure modification is stricter than content. 
-  // Let's assume Owner/Admin for Columns structure.
+
   const canManageColumns = isOwner || isAdmin;
+  
+
+  const canComment = isOwner || isAdmin || isMember;
 
   return {
     role,
@@ -37,5 +38,6 @@ export const useBoardPermissions = () => {
     canDeleteBoard,
     canUpdateBoard,
     canManageColumns,
+    canComment,
   };
 };

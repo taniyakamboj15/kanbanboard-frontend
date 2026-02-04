@@ -11,6 +11,7 @@ import { DEFAULT_COLUMNS_SET } from '../constants/componentConfig';
 import { getColumnTheme } from '../utils/columnUtils';
 import { useBoardPermissions } from '../hooks/useBoardPermissions';
 import type { ColumnProps, ColumnTheme } from '../types';
+import Icons from '../assets/icons';
 
 
 
@@ -216,9 +217,7 @@ export const Column = ({
             className="text-gray-400 hover:text-red-500 transition-colors p-1.5 rounded-full hover:bg-red-50 opacity-0 group-hover/column:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-red-500"
             aria-label="Delete column"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
+            <Icons.Trash className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -231,9 +230,7 @@ export const Column = ({
         style={customStyles?.button}
       >
         <span className="bg-white/20 rounded-full p-0.5 group-hover/btn:rotate-90 transition-transform duration-300">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" />
-          </svg>
+          <Icons.Plus className="w-4 h-4" />
         </span>
         {UI_TEXT.COLUMN.ADD_TASK}
       </button>
@@ -257,9 +254,7 @@ export const Column = ({
           {isEmpty && (
             <div className="h-32 border-2 border-dashed border-gray-200/60 rounded-xl flex flex-col items-center justify-center gap-2 group hover:border-gray-300 hover:bg-white/40 transition-all">
               <div className={`p-2 rounded-full ${theme.icon} text-gray-400 group-hover:scale-110 transition-transform`}>
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
+                <Icons.Plus className="w-5 h-5" />
               </div>
               <p className="text-gray-400 text-xs font-medium">{UI_TEXT.COLUMN.DROP_PLACEHOLDER}</p>
             </div>

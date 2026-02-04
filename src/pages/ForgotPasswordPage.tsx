@@ -22,8 +22,9 @@ export const ForgotPasswordPage = () => {
       await authApi.forgotPassword(data.email);
       toast.success('OTP sent to your email');
       navigate('/reset-password', { state: { email: data.email } });
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to send OTP');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(err.response?.data?.message || 'Failed to send OTP');
     } finally {
       setIsLoading(false);
     }

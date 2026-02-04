@@ -5,6 +5,7 @@ import { formatDate } from '../utils/dates';
 import { TASK_CARD_STYLES } from '../constants/componentConfig';
 import { UI_TEXT } from '../constants';
 import type { TaskCardInnerProps, LabelType, Priority } from '../types';
+import Icons from '../assets/icons';
 
 
 const getCardStyleType = (isOverdue: boolean, isOverlay: boolean): keyof typeof TASK_CARD_STYLES => {
@@ -67,9 +68,7 @@ export const TaskCardInner = React.memo(({
         <div className="flex items-center gap-1.5">
           {isOverdue && (
             <div className="text-red-500 animate-pulse" title={UI_TEXT.TASK.OVERDUE}>
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
+              <Icons.Alert className="w-4 h-4" />
             </div>
           )}
     
@@ -78,9 +77,7 @@ export const TaskCardInner = React.memo(({
             onClick={(e) => e.stopPropagation()}
             aria-label="Task options"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
-            </svg>
+            <Icons.DotsHorizontal className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -110,9 +107,7 @@ export const TaskCardInner = React.memo(({
       <div className="flex items-center justify-between pt-3 border-t border-slate-100/80 mt-2">
         {hasDueDate ? (
           <div className={dueDateClasses}>
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+            <Icons.Calendar className="w-3.5 h-3.5" />
             <span>{dueDateText}</span>
           </div>
         ) : <div className="flex-grow" />}

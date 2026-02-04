@@ -30,8 +30,9 @@ export const EmailVerificationPage = () => {
       await authApi.verifyEmail(email, data.otp);
       toast.success('Email verified successfully! Please login.');
       navigate('/login');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Verification failed');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(err.response?.data?.message || 'Verification failed');
     } finally {
       setIsLoading(false);
     }

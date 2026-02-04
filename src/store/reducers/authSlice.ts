@@ -26,11 +26,12 @@ export const login = createAsyncThunk(
     try {
       const response = await authApi.login(credentials);
       return response.data.data.user;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string }; status?: number }; message?: string; code?: string };
       return rejectWithValue({
-        message: error.response?.data?.message || error.message,
-        status: error.response?.status,
-        code: error.code
+        message: err.response?.data?.message || err.message || 'Login failed',
+        status: err.response?.status,
+        code: err.code
       });
     }
   }
@@ -42,11 +43,12 @@ export const register = createAsyncThunk(
     try {
       const response = await authApi.register(data);
       return response.data.data.user;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string }; status?: number }; message?: string; code?: string };
       return rejectWithValue({
-        message: error.response?.data?.message || error.message,
-        status: error.response?.status,
-        code: error.code
+        message: err.response?.data?.message || err.message || 'Registration failed',
+        status: err.response?.status,
+        code: err.code
       });
     }
   }
@@ -57,11 +59,12 @@ export const logout = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       await authApi.logout();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string }; status?: number }; message?: string; code?: string };
       return rejectWithValue({
-        message: error.response?.data?.message || error.message,
-        status: error.response?.status,
-        code: error.code
+        message: err.response?.data?.message || err.message || 'Logout failed',
+        status: err.response?.status,
+        code: err.code
       });
     }
   }
@@ -75,12 +78,13 @@ export const getCurrentUser = createAsyncThunk(
       console.log('📦 getCurrentUser API Response:', response.data);
       // Backend returns: { success: true, data: { user: User }, message: "..." }
       return response.data.data.user || response.data.data;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.log('❌ getCurrentUser API Error:', error);
+      const err = error as { response?: { data?: { message?: string }; status?: number }; message?: string; code?: string };
       return rejectWithValue({
-        message: error.response?.data?.message || error.message,
-        status: error.response?.status,
-        code: error.code
+        message: err.response?.data?.message || err.message || 'Failed to get user',
+        status: err.response?.status,
+        code: err.code
       });
     }
   }

@@ -48,12 +48,13 @@ export const ShareBoardModal = ({ isOpen, onClose, boardId }: ShareBoardModalPro
 
   const onInvite = async (data: InviteFormData) => {
     try {
-      await boardApi.addMember(boardId, { email: data.email, role: data.role.toLowerCase() as any });
+      await boardApi.addMember(boardId, { email: data.email, role: data.role });
       toast.success('Member invited successfully');
       reset();
       fetchMembers();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to invite member');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(err.response?.data?.message || 'Failed to invite member');
     }
   };
 

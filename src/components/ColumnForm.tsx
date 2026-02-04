@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { useForm, Resolver } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { columnSchema, ColumnFormData } from '../validators/board.validator';
 import { Button } from './Button';
@@ -35,7 +35,7 @@ export const ColumnForm = ({ defaultValue, defaultColor, onSubmit, onCancel, sub
     watch,
     formState: { errors, isSubmitting },
   } = useForm<ColumnFormData>({
-    resolver: yupResolver(columnSchema) as any,
+    resolver: yupResolver(columnSchema) as unknown as Resolver<ColumnFormData>,
     defaultValues: {
       title: defaultValue || '',
       color: defaultColor || 'blue',

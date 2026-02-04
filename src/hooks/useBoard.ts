@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/store';
+import { Board } from '../services/api/types';
 import {
   fetchBoards,
   fetchBoard,
@@ -21,7 +22,25 @@ export const useBoard = () => {
   } = useAppSelector((state) => state.board);
 
   useEffect(() => {
-    dispatch(fetchBoards());
+    dispatch(fetchBoards()).unwrap().then((boards) => {
+      // Restore active board from localStorage if available
+      const savedBoardId = localStorage.getItem('activeBoardId');
+      if (savedBoardId && boards.length > 0) {
+        const savedBoard = boards.find(b => b._id === savedBoardId);
+        if (savedBoard) {
+          dispatch(setActiveBoard(savedBoard));
+          dispatch(fetchBoard(savedBoardId));
+        } else if (boards[0]) {
+          // If saved board not found, select first board
+          dispatch(setActiveBoard(boards[0]));
+          dispatch(fetchBoard(boards[0]._id));
+        }
+      } else if (boards[0] && !activeBoard) {
+        // No saved board, select first one
+        dispatch(setActiveBoard(boards[0]));
+        dispatch(fetchBoard(boards[0]._id));
+      }
+    });
   }, [dispatch]);
 
   useEffect(() => {
@@ -41,7 +60,7 @@ export const useBoard = () => {
     await dispatch(fetchBoards());
   };
 
-  const switchBoard = (board: typeof boards[0]) => {
+  const switchBoard = (board: Board) => {
     dispatch(setActiveBoard(board));
     dispatch(fetchBoard(board._id));
   };

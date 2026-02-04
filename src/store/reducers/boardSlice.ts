@@ -24,11 +24,17 @@ const initialState: BoardState = {
 };
 
 // Helper to safely serialize error
-const serializeError = (error: any) => {
-  if (error?.response?.data) {
-    return error.response.data;
+const serializeError = (error: unknown) => {
+  if (error && typeof error === 'object' && 'response' in error) {
+    const axiosError = error as { response?: { data?: unknown } };
+    if (axiosError.response?.data) {
+      return axiosError.response.data;
+    }
   }
-  return error?.message || 'An unknown error occurred';
+  if (error && typeof error === 'object' && 'message' in error) {
+    return (error as { message: string }).message;
+  }
+  return 'An unknown error occurred';
 };
 
 export const fetchBoards = createAsyncThunk(
@@ -206,6 +212,8 @@ const boardSlice = createSlice({
   reducers: {
     setActiveBoard: (state, action: PayloadAction<Board>) => {
       state.activeBoard = action.payload;
+      // Save to localStorage for persistence across refreshes
+      localStorage.setItem('activeBoardId', action.payload._id);
     },
     clearBoardData: (state) => {
       state.columns = [];

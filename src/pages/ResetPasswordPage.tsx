@@ -28,12 +28,13 @@ export const ResetPasswordPage = () => {
         setIsVerified(true);
         toast.success('OTP verified! Enter new password.');
       } else {
-        await authApi.resetPassword({ email, newPassword: data.newPassword });
+        await authApi.resetPassword({ email, otp: data.otp, newPassword: data.newPassword });
         toast.success('Password reset successfully');
         navigate('/login');
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed');
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(err.response?.data?.message || 'Failed');
     } finally {
       setIsLoading(false);
     }

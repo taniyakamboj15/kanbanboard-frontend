@@ -1,6 +1,7 @@
 import  { forwardRef } from 'react';
 import { SELECT_STYLES } from '../constants/componentConfig';
 import type { SelectProps } from '../types';
+import Icons from '../assets/icons';
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ label, error, options, className = '', ...props }, ref) => {
@@ -25,9 +26,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           
         
           <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-400 transition-colors">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-            </svg>
+            <Icons.ChevronDown className="w-4 h-4" />
           </div>
         </div>
         

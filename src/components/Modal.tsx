@@ -4,6 +4,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { UI_TEXT } from '../constants';
 import type { ModalProps } from '../types';
+import Icons from '../assets/icons';
 
 export const Modal = ({ isOpen, onClose, children, title }: ModalProps) => {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -40,9 +41,7 @@ export const Modal = ({ isOpen, onClose, children, title }: ModalProps) => {
             className="p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500"
             aria-label={UI_TEXT.MODAL.CLOSE}
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <Icons.Close className="w-5 h-5" />
           </button>
         </div>
 

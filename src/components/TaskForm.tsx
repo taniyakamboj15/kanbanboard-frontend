@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { useForm, Resolver } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Task } from '../types';
 import { taskSchema, TaskFormData } from '../validators/task.validator';
@@ -8,6 +8,8 @@ import { Input } from './Input';
 import { LABEL_OPTIONS, PRIORITY_OPTIONS } from '../constants/componentConfig';
 import { UI_TEXT } from '../constants';
 import { TaskComments } from './TaskComments';
+import { useBoardPermissions } from '../hooks/useBoardPermissions';
+import Icons from '../assets/icons';
 
 interface TaskFormProps {
   onSubmit: (data: Omit<TaskFormData, 'columnId' | 'assignee'>) => Promise<void> | void;
@@ -27,13 +29,16 @@ export const TaskForm = ({
   const isEditing = Boolean(defaultValues?._id);
   const taskId = defaultValues?._id;
   const boardId = defaultValues?.boardId;
+  
+  // Get permissions
+  const { canUpdateTask, canDeleteTask, isViewer } = useBoardPermissions();
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormData>({
-    resolver: yupResolver(taskSchema) as any,
+    resolver: yupResolver(taskSchema) as unknown as Resolver<TaskFormData>,
     defaultValues: {
       title: defaultValues?.title || '',
       description: defaultValues?.description || '',
@@ -45,8 +50,7 @@ export const TaskForm = ({
   });
 
   const handleFormSubmit = async (data: TaskFormData) => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    
     const { columnId, assignee, ...taskData } = data;
     
     // Sanitize data
@@ -132,7 +136,7 @@ export const TaskForm = ({
         </div>
 
         <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-          {onDelete && (
+          {onDelete && canDeleteTask && (
             <Button
               type="button"
               variant="outline"
@@ -140,20 +144,7 @@ export const TaskForm = ({
               className="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-2 border-transparent rounded-xl transition-all shadow-sm active:scale-90"
               title={UI_TEXT.TASK.DELETE_TITLE}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={2}
-                stroke="currentColor"
-                className="w-5 h-5"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
-                />
-              </svg>
+              <Icons.Trash className="w-5 h-5" />
             </Button>
           )}
           <div className="flex space-x-3 ml-auto">
@@ -163,11 +154,13 @@ export const TaskForm = ({
               type="button"
               className="hover:bg-slate-50 text-slate-600 border-slate-200 shadow-sm"
             >
-              {UI_TEXT.GLOBAL.CANCEL}
+              {isViewer ? 'Close' : UI_TEXT.GLOBAL.CANCEL}
             </Button>
-            <Button type="submit" variant="black" disabled={isSubmitting} className="shadow-lg shadow-slate-900/10">
-              {isSubmitting ? 'Saving...' : submitLabel}
-            </Button>
+            {canUpdateTask && (
+              <Button type="submit" variant="black" disabled={isSubmitting || isViewer} className="shadow-lg shadow-slate-900/10">
+                {isSubmitting ? 'Saving...' : submitLabel}
+              </Button>
+            )}
           </div>
         </div>
       </form>

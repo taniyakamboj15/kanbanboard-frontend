@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { commentApi } from '../services/api/comment.api';
 import { Comment } from '../services/api/types';
 import { Button } from './Button';
+import { useBoardPermissions } from '../hooks/useBoardPermissions';
 
 interface TaskCommentsProps {
   taskId: string;
@@ -17,6 +18,7 @@ interface CommentFormData {
 export const TaskComments = ({ taskId, boardId }: TaskCommentsProps) => {
   const [comments, setComments] = useState<Comment[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const { canComment } = useBoardPermissions();
 
   const { register, handleSubmit, reset } = useForm<CommentFormData>();
 
@@ -53,18 +55,20 @@ export const TaskComments = ({ taskId, boardId }: TaskCommentsProps) => {
     <div className="mt-6 border-t pt-4">
       <h3 className="text-sm font-semibold text-gray-700 mb-3">Comments</h3>
       
-      {/* Add Comment Form */}
-      <form onSubmit={handleSubmit(onAddComment)} className="mb-4">
-        <textarea
-          placeholder="Write a comment..."
-          {...register('content', { required: true })}
-          className="w-full p-2 text-sm border rounded-lg focus:ring-1 focus:ring-blue-500 outline-none resize-none"
-          rows={2}
-        />
-        <div className="flex justify-end mt-1">
-          <Button type="submit" size="sm">Comment</Button>
-        </div>
-      </form>
+      {/* Add Comment Form - Only for users with comment permission */}
+      {canComment && (
+        <form onSubmit={handleSubmit(onAddComment)} className="mb-4">
+          <textarea
+            placeholder="Write a comment..."
+            {...register('content', { required: true })}
+            className="w-full p-2 text-sm border rounded-lg focus:ring-1 focus:ring-blue-500 outline-none resize-none"
+            rows={2}
+          />
+          <div className="flex justify-end mt-1">
+            <Button type="submit" size="sm">Comment</Button>
+          </div>
+        </form>
+      )}
 
       {/* Comment List */}
       <div className="space-y-3 max-h-60 overflow-y-auto">

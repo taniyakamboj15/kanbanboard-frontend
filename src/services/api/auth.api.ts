@@ -18,6 +18,12 @@ export interface AuthResponse {
   message: string;
 }
 
+export interface ResetPasswordInput {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
 export const authApi = {
   register: async (data: RegisterInput): Promise<AxiosResponse<ApiResponse<AuthResponse>>> => {
     return apiClient.post('/auth/signup', data);
@@ -51,7 +57,7 @@ export const authApi = {
     return apiClient.post('/auth/verify-reset-otp', { email, otp });
   },
 
-  resetPassword: async (data: any): Promise<AxiosResponse<ApiResponse<void>>> => {
+  resetPassword: async (data: ResetPasswordInput): Promise<AxiosResponse<ApiResponse<void>>> => {
     return apiClient.post('/auth/reset-password', data);
   },
 };
