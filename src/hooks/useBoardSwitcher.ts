@@ -3,7 +3,7 @@ import { useBoard } from './useBoard';
 import { UI_TEXT } from '../constants';
 
 export const useBoardSwitcher = () => {
-   const { 
+  const { 
     boards, 
     activeBoardId, 
     setActiveBoard, 
@@ -29,46 +29,48 @@ export const useBoardSwitcher = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newBoardTitle.trim()) {
-      createBoard(newBoardTitle.trim());
+      await createBoard(newBoardTitle.trim());
       setNewBoardTitle('');
       setIsCreating(false);
       setIsOpen(false);
     }
   };
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (window.confirm(UI_TEXT.BOARD_SWITCHER.DELETE_BOARD_CONFIRM)) {
-      deleteBoard(id);
+      await deleteBoard(id);
     }
   };
 
   const toggleDropdown = () => setIsOpen(!isOpen);
-  const selectBoard = (id: string) => {
-      setActiveBoard(id);
-      setIsOpen(false);
+  
+  const selectBoard = (board: typeof boards[0]) => {
+    setActiveBoard(board);
+    setIsOpen(false);
   };
+  
   const startCreating = () => setIsCreating(true);
   const cancelCreating = () => setIsCreating(false);
   const updateNewBoardTitle = (title: string) => setNewBoardTitle(title);
 
   return {
-      boards,
-      activeBoardId,
-      activeBoardTitle,
-      isOpen,
-      isCreating,
-      newBoardTitle,
-      dropdownRef,
-      handleCreate,
-      handleDelete,
-      toggleDropdown,
-      selectBoard,
-      startCreating,
-      cancelCreating,
-      updateNewBoardTitle
+    boards,
+    activeBoardId,
+    activeBoardTitle,
+    isOpen,
+    isCreating,
+    newBoardTitle,
+    dropdownRef,
+    handleCreate,
+    handleDelete,
+    toggleDropdown,
+    selectBoard,
+    startCreating,
+    cancelCreating,
+    updateNewBoardTitle
   };
 };

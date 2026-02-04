@@ -1,15 +1,24 @@
 import { DragEndEvent, DragStartEvent, SensorDescriptor, SensorOptions } from '@dnd-kit/core';
+import type { Task as ApiTask, Column as ApiColumn, Board as ApiBoard, User as ApiUser } from './services/api/types';
+
+// ==========================================
+// RE-EXPORT API TYPES AS PRIMARY TYPES
+// ==========================================
+export type Task = ApiTask;
+export type Column = ApiColumn;
+export type Board = ApiBoard;
+export type User = ApiUser;
 
 // ==========================================
 // LABEL TYPES
 // ==========================================
 
 export enum LabelType {
-  BUG = 'BUG',
-  FEATURE = 'FEATURE',
-  IMPROVEMENT = 'IMPROVEMENT',
-  DOCUMENTATION = 'DOCUMENTATION',
-  URGENT = 'URGENT',
+  BUG = 'bug',
+  FEATURE = 'feature',
+  IMPROVEMENT = 'improvement',
+  DOCUMENTATION = 'documentation',
+  URGENT = 'urgent',
 }
 
 export enum Priority {
@@ -20,43 +29,14 @@ export enum Priority {
 }
 
 // ==========================================
-// CORE DATA MODELS
+// BOARD STATE
 // ==========================================
-
-export interface Column {
-  id: string;
-  title: string;
-  color?: string;
-}
-
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  dueDate?: string;
-  priority: Priority;
-  labels: LabelType[];
-  columnId: string;
-}
 
 export interface BoardState {
   columns: Column[];
   tasks: Task[];
 }
 
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  isGuest: boolean;
-}
-
-export interface Board {
-  id: string;
-  title: string;
-  createdAt: number;
-}
 
 export interface BoardEntity {
   id: string;
@@ -117,6 +97,7 @@ export type ColumnTheme = {
   label: string;
   button: string;
   swatch: string;
+  customHex?: string;
 };
 
 export type SortComparator = (a: Task, b: Task) => number;
@@ -161,10 +142,12 @@ export interface ColumnProps {
   color?: string;
   tasks: Task[];
   overdueTaskIds: Set<string>;
-  onTaskClick: (taskId: string) => void;
+  onTaskClick?: (taskId: string, columnId: string) => void;
   onUpdate?: (id: string, title: string) => void;
   onDelete?: (id: string) => void;
   onAddTask: (columnId: string) => void;
+  sortBy?: SortOption;
+  filterText?: string;
 }
 
 export interface ColumnFormProps {

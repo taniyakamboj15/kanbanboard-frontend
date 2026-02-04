@@ -15,7 +15,7 @@ export const TaskCard = React.memo(({ task, isOverdue, onClick }: TaskCardProps)
     transition, 
     isDragging 
   } = useSortable({
-    id: task.id,
+    id: task._id,
     data: {
       type: 'Task',
       task,
@@ -30,8 +30,8 @@ export const TaskCard = React.memo(({ task, isOverdue, onClick }: TaskCardProps)
   };
 
   const handleClick = useCallback(() => {
-    onClick(task.id);
-  }, [onClick, task.id]);
+    onClick(task._id);
+  }, [onClick, task._id]);
 
   return (
     <div 

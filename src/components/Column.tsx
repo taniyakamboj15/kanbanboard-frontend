@@ -9,6 +9,7 @@ import { Button } from './Button';
 import { UI_TEXT } from '../constants';
 import { DEFAULT_COLUMNS_SET } from '../constants/componentConfig';
 import { getColumnTheme } from '../utils/columnUtils';
+import { useBoardPermissions } from '../hooks/useBoardPermissions';
 import type { ColumnProps, ColumnTheme } from '../types';
 
 
@@ -50,9 +51,11 @@ export const Column = ({
   
   
   
-  const taskIds = tasks.map((t) => t.id);
+  const taskIds = tasks.map((t) => t._id);
   const theme: ColumnTheme = getColumnTheme(id, color);
-  const isDeletable = !DEFAULT_COLUMNS_SET.has(id) && Boolean(onDelete);
+  const { canCreateTask, canManageColumns } = useBoardPermissions();
+  // Allow delete if it's not a default column AND user has permission
+  const isDeletable = !DEFAULT_COLUMNS_SET.has(id) && Boolean(onDelete) && canManageColumns;
   const isEmpty = tasks.length === 0;
   
   useEffect(() => {
@@ -98,8 +101,8 @@ export const Column = ({
   }, [id, onAddTask]);
   
   const handleTaskClick = useCallback((taskId: string) => {
-    onTaskClick(taskId);
-  }, [onTaskClick]);
+    onTaskClick?.(taskId,  id);
+  }, [onTaskClick, id]);
   
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
@@ -117,6 +120,29 @@ export const Column = ({
   }, [onDelete]);
   
  
+  // Calculate custom styles if customHex is present
+  const customStyles = theme.customHex ? {
+      container: {
+          backgroundColor: `${theme.customHex}15`, // 8% opacity approx
+          borderColor: `${theme.customHex}40`, // 25% opacity approx
+      },
+      headerText: {
+          color: theme.customHex,
+      },
+      dot: {
+          backgroundColor: theme.customHex,
+      },
+      badge: {
+          backgroundColor: `${theme.customHex}20`,
+          color: theme.customHex,
+          border: `1px solid ${theme.customHex}30`
+      },
+      button: {
+          backgroundColor: theme.customHex,
+          color: '#ffffff', // Assuming dark enough colors for white text, or we could leave default logic
+      }
+  } : null;
+
   const renderHeader = () => {
     if (isEditing) {
       return (
@@ -141,12 +167,19 @@ export const Column = ({
         }}
        
         className={`font-bold tracking-tight flex items-center gap-2.5 ${theme.text} cursor-pointer select-none text-base bg-transparent border-none p-0 text-left w-full focus:outline-none focus:ring-2 focus:ring-primary-500 rounded px-1 -ml-1`}
+        style={customStyles?.headerText}
         title={`${UI_TEXT.COLUMN.TITLE_TOOLTIP} (Double-click or Enter to edit)`}
         aria-label={`Column title: ${title}. Press Enter to edit.`}
       >
-        <span className={`w-3 h-3 rounded-full ${dotBgClass} shadow-[0_0_8px_rgba(0,0,0,0.1)]`} />
+        <span 
+          className={`w-3 h-3 rounded-full ${dotBgClass} shadow-[0_0_8px_rgba(0,0,0,0.1)]`} 
+          style={customStyles?.dot}
+        />
         {title}
-        <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ml-1.5 opacity-90 ${theme.badge} shadow-sm border border-black/5 dark:border-white/5`}>
+        <span 
+          className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ml-1.5 opacity-90 ${theme.badge} shadow-sm border border-black/5 dark:border-white/5`}
+          style={customStyles?.badge}
+        >
           {tasks.length}
         </span>
       </button>
@@ -157,7 +190,7 @@ export const Column = ({
     return (
       <div
         ref={setNodeRef}
-        style={style}
+        style={{ ...style, borderColor: theme.customHex }}
         className={`opacity-40 border-2 border-dashed ${theme.border} min-w-[380px] w-[380px] rounded-2xl p-5 h-full`}
       />
     );
@@ -166,7 +199,7 @@ export const Column = ({
   return (
     <div 
       ref={setNodeRef} 
-      style={style} 
+      style={{ ...style, ...customStyles?.container }}
       className={`${theme.bg} backdrop-blur-md rounded-2xl p-5 min-w-[380px] w-[380px] flex flex-col max-h-full border ${theme.border} shadow-sm snap-center transition-colors duration-300 group/column`}
     >
      
@@ -191,9 +224,11 @@ export const Column = ({
       </div>
 
  
+      {canCreateTask && (
       <button
         onClick={handleAddTask}
         className={`group/btn w-full py-2.5 mb-5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all duration-300 transform active:scale-[0.98] shadow-sm border border-transparent ${theme.button || 'bg-slate-900 hover:bg-black text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'} hover:shadow-md hover:-translate-y-0.5`}
+        style={customStyles?.button}
       >
         <span className="bg-white/20 rounded-full p-0.5 group-hover/btn:rotate-90 transition-transform duration-300">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -202,6 +237,7 @@ export const Column = ({
         </span>
         {UI_TEXT.COLUMN.ADD_TASK}
       </button>
+      )}
       
       <SortableContext items={taskIds} strategy={verticalListSortingStrategy}>
         <div 
@@ -210,9 +246,9 @@ export const Column = ({
         >
           {tasks.map((task) => (
             <TaskCard
-              key={task.id}
+              key={task._id}
               task={task}
-              isOverdue={overdueTaskIds.has(task.id)}
+              isOverdue={overdueTaskIds.has(task._id)}
               onClick={handleTaskClick}
             />
           ))}

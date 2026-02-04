@@ -1,61 +1,176 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { User } from '../../types';
-import { storageService } from '../../services/storage';
+import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { authApi, LoginInput, RegisterInput } from '../../services/api/auth.api';
+import  { User } from '../../services/api/types';
+import toast from 'react-hot-toast';
+import type { RootState } from '../store';
 
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
+  error: string | null;
+  isInitialized: boolean;
 }
 
 const initialState: AuthState = {
-  user: storageService.loadUser(),
-  isAuthenticated: !!storageService.loadUser(),
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+  error: null,
+  isInitialized: false,
 };
+
+export const login = createAsyncThunk(
+  'auth/login',
+  async (credentials: LoginInput, { rejectWithValue }) => {
+    try {
+      const response = await authApi.login(credentials);
+      return response.data.data.user;
+    } catch (error: any) {
+      return rejectWithValue({
+        message: error.response?.data?.message || error.message,
+        status: error.response?.status,
+        code: error.code
+      });
+    }
+  }
+);
+
+export const register = createAsyncThunk(
+  'auth/register',
+  async (data: RegisterInput, { rejectWithValue }) => {
+    try {
+      const response = await authApi.register(data);
+      return response.data.data.user;
+    } catch (error: any) {
+      return rejectWithValue({
+        message: error.response?.data?.message || error.message,
+        status: error.response?.status,
+        code: error.code
+      });
+    }
+  }
+);
+
+export const logout = createAsyncThunk(
+  'auth/logout',
+  async (_, { rejectWithValue }) => {
+    try {
+      await authApi.logout();
+    } catch (error: any) {
+      return rejectWithValue({
+        message: error.response?.data?.message || error.message,
+        status: error.response?.status,
+        code: error.code
+      });
+    }
+  }
+);
+
+export const getCurrentUser = createAsyncThunk(
+  'auth/getCurrentUser',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await authApi.getCurrentUser();
+      console.log('📦 getCurrentUser API Response:', response.data);
+      // Backend returns: { success: true, data: { user: User }, message: "..." }
+      return response.data.data.user || response.data.data;
+    } catch (error: any) {
+      console.log('❌ getCurrentUser API Error:', error);
+      return rejectWithValue({
+        message: error.response?.data?.message || error.message,
+        status: error.response?.status,
+        code: error.code
+      });
+    }
+  }
+);
 
 const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    login: (state, action: PayloadAction<{ name: string; email: string }>) => {
-      const newUser: User = {
-        id: action.payload.email.toLowerCase(), // Simple ID generation
-        name: action.payload.name,
-        email: action.payload.email,
-        isGuest: false,
-      };
-      state.user = newUser;
+    clearError: (state) => {
+      state.error = null;
+    },
+    setUser: (state, action: PayloadAction<User>) => {
+      state.user = action.payload;
       state.isAuthenticated = true;
-      storageService.saveUser(newUser);
     },
-    loginAsGuest: (state) => {
-      const guestUser: User = {
-        id: 'guest',
-        name: 'Guest User',
-        email: '',
-        isGuest: true,
-      };
-      state.user = guestUser;
-      state.isAuthenticated = true;
-      storageService.saveUser(guestUser);
-    },
-    logout: (state) => {
-      state.user = null;
-      state.isAuthenticated = false;
-      storageService.clearUser();
-      // Note: We do NOT clear board data on logout, ensuring persistence
-    },
-    updateUser: (state, action: PayloadAction<Partial<User>>) => {
-      if (state.user) {
-        state.user = { ...state.user, ...action.payload };
-        storageService.saveUser(state.user);
-      }
-    }
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(login.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(login.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload;
+        state.isAuthenticated = true;
+        state.error = null;
+        state.isInitialized = true;
+        toast.success('Logged in successfully');
+      })
+      .addCase(login.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = (action.payload as { message?: string })?.message || 'Login failed';
+      })
+      .addCase(register.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(register.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload;
+        state.isAuthenticated = true;
+        state.error = null;
+        state.isInitialized = true;
+        toast.success('Account created successfully');
+      })
+      .addCase(register.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = (action.payload as { message?: string })?.message || 'Registration failed';
+      })
+      .addCase(logout.fulfilled, (state) => {
+        state.user = null;
+        state.isAuthenticated = false;
+        state.error = null;
+        state.isInitialized = true;
+        toast.success('Logged out successfully');
+      })
+      .addCase(getCurrentUser.pending, (state) => {
+        // Don't set loading on initial auth check to avoid UI flicker
+        if (!state.isInitialized) {
+          state.isLoading = true;
+        }
+        state.error = null;
+      })
+      .addCase(getCurrentUser.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload;
+        state.isAuthenticated = true;
+        state.isInitialized = true;
+      })
+      .addCase(getCurrentUser.rejected, (state) => {
+        state.isLoading = false;
+        // Only clear user if we were previously authenticated
+        // This prevents clearing on initial page load
+        if (state.isAuthenticated) {
+          state.user = null;
+          state.isAuthenticated = false;
+        }
+        state.isInitialized = true;
+      });
   },
 });
 
-export const { login, loginAsGuest, logout, updateUser } = authSlice.actions;
+export const { clearError, setUser } = authSlice.actions;
 
-export const selectUser = (state: { auth: AuthState }) => state.auth.user;
-export const selectIsAuthenticated = (state: { auth: AuthState }) => state.auth.isAuthenticated;
+export const selectUser = (state: RootState) => state.auth.user;
+export const selectIsAuthenticated = (state: RootState) => state.auth.isAuthenticated;
+export const selectAuthLoading = (state: RootState) => state.auth.isLoading;
+export const selectAuthError = (state: RootState) => state.auth.error;
+export const selectAuthInitialized = (state: RootState) => state.auth.isInitialized;
 
 export default authSlice.reducer;

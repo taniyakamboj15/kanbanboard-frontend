@@ -39,12 +39,13 @@ export const BoardSwitcher = () => {
         <div className="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-gray-200 dark:border-slate-800 overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-200">
           
           <div className="p-2 max-h-64 overflow-y-auto">
-            {boards.map((board) => (
-              <div
-                key={board.id}
-                onClick={() => selectBoard(board.id)}
+            {boards?.length > 0 ? (
+              boards.map((board) => (
+                <div
+                key={board._id}
+                onClick={() => selectBoard(board)}
                 className={`flex items-center justify-between p-2 rounded-lg cursor-pointer group ${
-                  board.id === activeBoardId 
+                  board._id === activeBoardId 
                     ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-400' 
                     : 'hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300'
                 }`}
@@ -52,7 +53,7 @@ export const BoardSwitcher = () => {
                 <div className="truncate font-medium">{board.title}</div>
                 {boards.length > 1 && (
                   <button
-                    onClick={(e) => handleDelete(e, board.id)}
+                    onClick={(e) => handleDelete(e, board._id)}
                     className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded text-red-500 transition-all"
                     title={UI_TEXT.BOARD_SWITCHER.DELETE_BOARD_TOOLTIP}
                   >
@@ -62,7 +63,10 @@ export const BoardSwitcher = () => {
                   </button>
                 )}
               </div>
-            ))}
+              ))
+            ) : (
+                <div className="p-4 text-center text-sm text-slate-500">No boards found</div>
+            )}
           </div>
 
           <div className="p-2 border-t border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900/50">

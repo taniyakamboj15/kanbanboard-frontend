@@ -4,7 +4,7 @@ import { Task } from '@/types';
 
 
 export const findTaskById = (tasks: Task[], taskId: string): Task | undefined => {
-  return tasks.find((t) => t.id === taskId);
+  return tasks.find((t) => t._id === taskId);
 };
 
 export const findTaskColumn = (tasks: Task[], taskId: string): string | undefined => {

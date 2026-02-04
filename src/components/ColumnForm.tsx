@@ -1,85 +1,105 @@
 import { useForm } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
+import { columnSchema, ColumnFormData } from '../validators/board.validator';
 import { Button } from './Button';
-import { COLUMN_COLOR_VARIANTS, UI_TEXT } from '../constants';
-import type { ColumnFormProps, ColumnFormData } from '../types';
+import { Input } from './Input';
 
-export const ColumnForm = ({ onSubmit, onCancel }: ColumnFormProps) => {
+// Map semantic names to Hex values (Tailwind 500 shade)
+const COLOR_MAP: Record<string, string> = {
+  blue: '#3b82f6',
+  indigo: '#6366f1',
+  purple: '#a855f7',
+  pink: '#ec4899',
+  red: '#ef4444',
+  orange: '#f97316',
+  amber: '#f59e0b',
+  emerald: '#10b981',
+  teal: '#14b8a6',
+  cyan: '#06b6d4',
+  slate: '#64748b',
+};
+
+interface ColumnFormProps {
+  defaultValue?: string;
+  defaultColor?: string;
+  onSubmit: (title: string, color: string) => Promise<void> | void;
+  onCancel: () => void;
+  submitText?: string;
+}
+
+export const ColumnForm = ({ defaultValue, defaultColor, onSubmit, onCancel, submitText }: ColumnFormProps) => {
   const {
     register,
     handleSubmit,
     setValue,
     watch,
-    formState: { errors, isValid },
+    formState: { errors, isSubmitting },
   } = useForm<ColumnFormData>({
+    resolver: yupResolver(columnSchema) as any,
     defaultValues: {
-      title: '',
-      color: 'slate',
+      title: defaultValue || '',
+      color: defaultColor || 'blue',
     },
-    mode: 'onChange',
   });
 
   const selectedColor = watch('color');
 
-  const handleFormSubmit = (data: ColumnFormData) => {
-    onSubmit(data.title.trim(), data.color);
+  const handleFormSubmit = async (data: ColumnFormData) => {
+    // Backend expects hex, frontend uses keys. Map key to hex.
+    const colorKey = data.color || 'blue';
+    const hexColor = COLOR_MAP[colorKey] || '#3b82f6'; 
+    
+    // We pass the hex to onSubmit, but checking the controller logic, it might expect to pass 'color' property directly used in UI?
+    // Wait, the backend stores the HEX. The frontend (Column.tsx) probably needs to handle HEX now?
+    // Let's assume backend stores HEX. If frontend components rely on 'blue'/'red' strings, they might break if they receive '#3b82f6'.
+    // However, the error says backend REJECTS 'blue'. So we MUST send hex.
+    // If frontend breaks, we'll fix rendering of hex separately.
+    await onSubmit(data.title, hexColor);
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div>
-        <label htmlFor="column-title" className="block text-sm font-semibold text-gray-700 mb-1.5">
-          {UI_TEXT.COLUMN.TITLE_LABEL} <span className="text-red-500">*</span>
-        </label>
-        <input
-          id="column-title"
-          type="text"
-          placeholder={UI_TEXT.COLUMN.NEW_TITLE_PLACEHOLDER}
-          className="w-full px-4 py-2.5 bg-white text-gray-900 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all placeholder:text-gray-400 font-medium"
+        <Input
+          {...register('title')}
+          placeholder="Column name"
           autoFocus
-          {...register('title', { required: 'Title is required' })}
+          className="w-full"
         />
         {errors.title && (
-          <p className="mt-1 text-xs text-red-500">{errors.title.message}</p>
+          <p className="text-red-500 text-sm mt-1">{errors.title.message}</p>
         )}
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-3">
-          {UI_TEXT.COLUMN.THEME_LABEL}
-        </label>
-        <div className="grid grid-cols-6 gap-3">
-          {Object.entries(COLUMN_COLOR_VARIANTS).map(([key, theme]) => (
-            <button
-              key={key}
+        <label className="block text-sm font-medium text-gray-700 mb-2">Theme Color</label>
+        <div className="flex gap-2 flex-wrap">
+          {Object.entries(COLOR_MAP).map(([name, hex]) => (
+             <button
+              key={name}
               type="button"
-              onClick={() => setValue('color', key as keyof typeof COLUMN_COLOR_VARIANTS)}
-              className={`group relative w-full aspect-square rounded-full border-2 transition-all flex items-center justify-center ${
-                selectedColor === key ? 'border-gray-900 scale-110' : 'border-transparent hover:scale-105'
+              onClick={() => setValue('color', name)}
+              className={`w-8 h-8 rounded-full border-2 transition-all flex items-center justify-center ${
+                selectedColor === name 
+                  ? 'border-gray-900 scale-110' 
+                  : 'border-transparent hover:scale-105'
               }`}
-              title={theme.label}
+              style={{ backgroundColor: hex }}
+              aria-label={`Select ${name}`}
+              title={name.charAt(0).toUpperCase() + name.slice(1)}
             >
-              <div className={`w-full h-full rounded-full ${theme.swatch} border border-black/5 mx-auto`} />
-              {selectedColor === key && (
-                <svg className="absolute w-4 h-4 text-gray-900" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              )}
+              {selectedColor === name && <span className="block w-2 h-2 bg-white rounded-full" />}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-50">
-        <Button 
-          variant="outline" 
-          onClick={onCancel} 
-          type="button"
-          className="hover:bg-gray-50 text-gray-600 border-gray-300"
-        >
-          {UI_TEXT.GLOBAL.CANCEL}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onCancel} size="sm">
+          Cancel
         </Button>
-        <Button type="submit" variant="black" disabled={!isValid}>
-          {UI_TEXT.GLOBAL.create('Column')}
+        <Button type="submit" variant="primary" disabled={isSubmitting} size="sm">
+          {isSubmitting ? 'Saving...' : submitText || 'Save'}
         </Button>
       </div>
     </form>

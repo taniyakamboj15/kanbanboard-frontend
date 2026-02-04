@@ -4,7 +4,7 @@ import { PriorityBadge } from './PriorityBadge';
 import { formatDate } from '../utils/dates';
 import { TASK_CARD_STYLES } from '../constants/componentConfig';
 import { UI_TEXT } from '../constants';
-import type { TaskCardInnerProps } from '../types';
+import type { TaskCardInnerProps, LabelType, Priority } from '../types';
 
 
 const getCardStyleType = (isOverdue: boolean, isOverlay: boolean): keyof typeof TASK_CARD_STYLES => {
@@ -28,7 +28,6 @@ export const TaskCardInner = React.memo(({
   
 
   const hasDescription = Boolean(task.description);
-  const hasLabels = task.labels && task.labels.length > 0;
   const hasDueDate = Boolean(task.dueDate);
   
   const baseClasses = 'rounded-xl p-4 transition-all duration-300 ease-[cubic-bezier(0.25,0.1,0.25,1)] group relative overflow-hidden flex flex-col min-h-[140px] bg-white dark:bg-slate-900 border border-transparent dark:border-slate-800/50';
@@ -63,7 +62,7 @@ export const TaskCardInner = React.memo(({
 
    
       <div className="flex items-center justify-between mb-3 relative z-10">
-        <PriorityBadge priority={task.priority} />
+        <PriorityBadge priority={task.priority as Priority} />
         
         <div className="flex items-center gap-1.5">
           {isOverdue && (
@@ -99,13 +98,13 @@ export const TaskCardInner = React.memo(({
         )}
 
         {/* Labels section */}
-        {hasLabels && (
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            {task.labels.map((label) => (
-              <LabelBadge key={label} label={label} />
-            ))}
-          </div>
-        )}
+        {task.labels && task.labels.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          {task.labels.map((label) => (
+            <LabelBadge key={label} label={label as LabelType} />
+          ))}
+        </div>
+      )}
       </div>
 
       <div className="flex items-center justify-between pt-3 border-t border-slate-100/80 mt-2">

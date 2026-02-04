@@ -1,297 +1,300 @@
-import { createSlice, PayloadAction, createSelector } from '@reduxjs/toolkit';
-import { Column, Task } from '../../types';
-import { DEFAULT_COLUMNS } from '../../constants';
-// storageService supports loadBoards now
-import { storageService } from '../../services/storage';
+import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { boardApi, CreateBoardInput, UpdateBoardInput } from '../../services/api/board.api';
+import {  columnApi, CreateColumnInput, UpdateColumnInput } from '../../services/api/column.api';
+import { taskApi, CreateTaskInput, UpdateTaskInput, MoveTaskInput } from '../../services/api/task.api';
+import { Board, Column, Task } from '../../services/api/types';
+import toast from 'react-hot-toast';
 
-interface BoardData {
-  id: string;
-  title: string;
-  createdAt: number;
+interface BoardState {
+  boards: Board[];
+  activeBoard: Board | null;
   columns: Column[];
   tasks: Task[];
+  isLoading: boolean;
+  error: string | null;
 }
 
-export interface BoardSliceState {
-  boards: Record<string, BoardData>;
-  boardIds: string[];
-  activeBoardId: string | null;
-}
-
-// Helper to create a default board
-export const createDefaultBoard = (id: string, title: string): BoardData => ({
-  id,
-  title,
-  createdAt: Date.now(),
-  columns: [...DEFAULT_COLUMNS],
+const initialState: BoardState = {
+  boards: [],
+  activeBoard: null,
+  columns: [],
   tasks: [],
-});
-
-const loadInitialState = (): BoardSliceState => {
-  const saved = storageService.loadBoards();
-  if (saved) return saved;
-
-  const defaultId = 'board-' + Date.now();
-  const defaultBoard = createDefaultBoard(defaultId, 'My First Board');
-  
-  return {
-    boards: { [defaultId]: defaultBoard },
-    boardIds: [defaultId],
-    activeBoardId: defaultId,
-  };
+  isLoading: false,
+  error: null,
 };
 
-const initialState: BoardSliceState = {
-  boards: {},
-  boardIds: [],
-  activeBoardId: null,
-}; // State initialized empty; hydration happens via explicit action
+// Helper to safely serialize error
+const serializeError = (error: any) => {
+  if (error?.response?.data) {
+    return error.response.data;
+  }
+  return error?.message || 'An unknown error occurred';
+};
+
+export const fetchBoards = createAsyncThunk(
+  'board/fetchBoards',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await boardApi.getBoards();
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const fetchBoard = createAsyncThunk(
+  'board/fetchBoard',
+  async (boardId: string, { rejectWithValue }) => {
+    try {
+      const response = await boardApi.getBoard(boardId);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const createBoard = createAsyncThunk(
+  'board/createBoard',
+  async (data: CreateBoardInput, { rejectWithValue }) => {
+    try {
+      const response = await boardApi.createBoard(data);
+      console.log('🆕 Board Created Response:', response.data.data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const updateBoard = createAsyncThunk(
+  'board/updateBoard',
+  async ({ boardId, data }: { boardId: string; data: UpdateBoardInput }, { rejectWithValue }) => {
+    try {
+      const response = await boardApi.updateBoard(boardId, data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const deleteBoard = createAsyncThunk(
+  'board/deleteBoard',
+  async (boardId: string, { rejectWithValue }) => {
+    try {
+      await boardApi.deleteBoard(boardId);
+      return boardId;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const fetchColumns = createAsyncThunk(
+  'board/fetchColumns',
+  async (boardId: string, { rejectWithValue }) => {
+    try {
+      const response = await columnApi.getColumns(boardId);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const createColumn = createAsyncThunk(
+  'board/createColumn',
+  async ({ boardId, data }: { boardId: string; data: CreateColumnInput }, { rejectWithValue }) => {
+    try {
+      const response = await columnApi.createColumn(boardId, data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const updateColumn = createAsyncThunk(
+  'board/updateColumn',
+  async ({ boardId, columnId, data }: { boardId: string; columnId: string; data: UpdateColumnInput }, { rejectWithValue }) => {
+    try {
+      const response = await columnApi.updateColumn(boardId, columnId, data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const deleteColumn = createAsyncThunk(
+  'board/deleteColumn',
+  async ({ boardId, columnId }: { boardId: string; columnId: string }, { rejectWithValue }) => {
+    try {
+      await columnApi.deleteColumn(boardId, columnId);
+      return columnId;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const fetchTasks = createAsyncThunk(
+  'board/fetchTasks',
+  async (boardId: string, { rejectWithValue }) => {
+    try {
+      const response = await taskApi.getTasks(boardId);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const createTask = createAsyncThunk(
+  'board/createTask',
+  async ({ boardId, data }: { boardId: string; data: CreateTaskInput }, { rejectWithValue }) => {
+    try {
+      const response = await taskApi.createTask(boardId, data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const updateTask = createAsyncThunk(
+  'board/updateTask',
+  async ({ boardId, taskId, data }: { boardId: string; taskId: string; data: UpdateTaskInput }, { rejectWithValue }) => {
+    try {
+      const response = await taskApi.updateTask(boardId, taskId, data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const moveTask = createAsyncThunk(
+  'board/moveTask',
+  async ({ boardId, taskId, data }: { boardId: string; taskId: string; data: MoveTaskInput }, { rejectWithValue }) => {
+    try {
+      const response = await taskApi.moveTask(boardId, taskId, data);
+      return response.data.data;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
+
+export const deleteTask = createAsyncThunk(
+  'board/deleteTask',
+  async ({ boardId, taskId }: { boardId: string; taskId: string }, { rejectWithValue }) => {
+    try {
+      await taskApi.deleteTask(boardId, taskId);
+      return taskId;
+    } catch (error: unknown) {
+      return rejectWithValue(serializeError(error));
+    }
+  }
+);
 
 const boardSlice = createSlice({
   name: 'board',
   initialState,
   reducers: {
-    // Board Actions
-    loadUserData: (state, action: PayloadAction<BoardSliceState>) => {
-      state.boards = action.payload.boards;
-      state.boardIds = action.payload.boardIds;
-      state.activeBoardId = action.payload.activeBoardId;
+    setActiveBoard: (state, action: PayloadAction<Board>) => {
+      state.activeBoard = action.payload;
     },
-
-    createBoard: (state, action: PayloadAction<string>) => {
-      const id = 'board-' + Date.now();
-      const newBoard = createDefaultBoard(id, action.payload);
-      state.boards[id] = newBoard;
-      state.boardIds.push(id);
-      state.activeBoardId = id; // Auto switch
+    clearBoardData: (state) => {
+      state.columns = [];
+      state.tasks = [];
+      state.activeBoard = null;
     },
-
-    deleteBoard: (state, action: PayloadAction<string>) => {
-      const id = action.payload;
-      if (state.boardIds.length <= 1) return; // Prevent deleting last board
-
-      delete state.boards[id];
-      state.boardIds = state.boardIds.filter(bid => bid !== id);
-      
-      if (state.activeBoardId === id) {
-        state.activeBoardId = state.boardIds[0] || null;
+    optimisticMoveTask: (state, action: PayloadAction<{ taskId: string; targetColumnId: string }>) => {
+      const task = state.tasks.find(t => t._id === action.payload.taskId);
+      if (task) {
+        task.columnId = action.payload.targetColumnId;
       }
     },
-
-    setActiveBoard: (state, action: PayloadAction<string>) => {
-      if (state.boards[action.payload]) {
-        state.activeBoardId = action.payload;
-      }
-    },
-
-    updateBoardName: (state, action: PayloadAction<{ id: string; title: string }>) => {
-      const { id, title } = action.payload;
-      if (state.boards[id]) {
-        state.boards[id].title = title;
-      }
-    },
-
-    // Task Actions (scoped to active board)
-    addTask: (state, action: PayloadAction<Task>) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (board) {
-        board.tasks.push(action.payload);
-      }
-    },
-
-    updateTask: (state, action: PayloadAction<Task>) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      const index = board.tasks.findIndex((t) => t.id === action.payload.id);
-      if (index !== -1) {
-        board.tasks[index] = action.payload;
-      }
-    },
-
-    deleteTask: (state, action: PayloadAction<string>) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      board.tasks = board.tasks.filter((t) => t.id !== action.payload);
-    },
-
-    moveTask: (
-      state,
-      action: PayloadAction<{ taskId: string; columnId: string; newIndex: number }>
-    ) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      const { taskId, columnId, newIndex } = action.payload;
-      const taskIndex = board.tasks.findIndex((t) => t.id === taskId);
-      if (taskIndex === -1) return;
-
-      const task = board.tasks[taskIndex];
-      if (!task) return;
-      
-      // Note: task is a Proxy here, modifying it is fine
-      task.columnId = columnId;
-
-      const [movedTask] = board.tasks.splice(taskIndex, 1);
-      if (!movedTask) return;
-      
-      // Calculate insertion index
-      const targetColumnTasks = board.tasks.filter(t => t.columnId === columnId);
-      let targetIndex = board.tasks.length;
-      
-      if (newIndex < targetColumnTasks.length) {
-         const nextTask = targetColumnTasks[newIndex];
-         if (nextTask) {
-           targetIndex = board.tasks.indexOf(nextTask);
-         }
-      }
-      
-      board.tasks.splice(targetIndex, 0, movedTask);
-    },
-
-    reorderTasks: (
-      state,
-      action: PayloadAction<{ columnId: string; taskId: string; newIndex: number }>
-    ) => {
-      // Re-use logic or similar to moveTask logic but columnId doesn't change
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-      const { taskId, columnId, newIndex } = action.payload;
-       
-      const taskIndex = board.tasks.findIndex((t) => t.id === taskId);
-      if (taskIndex === -1) return;
-
-      const [movedTask] = board.tasks.splice(taskIndex, 1);
-      if (!movedTask) return;
-      
-      // Same insertion logic
-      const targetColumnTasks = board.tasks.filter(t => t.columnId === columnId);
-      let targetIndex = board.tasks.length;
-      
-      if (newIndex < targetColumnTasks.length) {
-         const nextTask = targetColumnTasks[newIndex];
-         if (nextTask) {
-           targetIndex = board.tasks.indexOf(nextTask);
-         }
-      }
-
-      board.tasks.splice(targetIndex, 0, movedTask);
-    },
-    
-    // Column Actions
-    addColumn: (state, action: PayloadAction<{ title: string; color?: string }>) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      const id = action.payload.title.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
-      board.columns.push({
-        id,
-        title: action.payload.title,
-        color: action.payload.color,
-      });
-    },
-
-    updateColumn: (state, action: PayloadAction<{ id: string; title: string }>) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      const col = board.columns.find((c) => c.id === action.payload.id);
-      if (col) {
-        col.title = action.payload.title;
-      }
-    },
-
-    deleteColumn: (state, action: PayloadAction<string>) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      board.columns = board.columns.filter((c) => c.id !== action.payload);
-      board.tasks = board.tasks.filter((t) => t.columnId !== action.payload);
-    },
-
-    reorderColumns: (
-      state,
-      action: PayloadAction<{ activeId: string; overId: string }>
-    ) => {
-      if (!state.activeBoardId) return;
-      const board = state.boards[state.activeBoardId];
-      if (!board) return;
-
-      const { activeId, overId } = action.payload;
-      const oldIndex = board.columns.findIndex((c) => c.id === activeId);
-      const newIndex = board.columns.findIndex((c) => c.id === overId);
-
-      if (oldIndex !== -1 && newIndex !== -1) {
-        const movedColumn = board.columns[oldIndex];
-        if (movedColumn) {
-          board.columns.splice(oldIndex, 1);
-          board.columns.splice(newIndex, 0, movedColumn);
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchBoards.fulfilled, (state, action) => {
+        state.boards = action.payload;
+        state.isLoading = false;
+      })
+      .addCase(fetchBoard.fulfilled, (state, action) => {
+        state.activeBoard = action.payload;
+        state.isLoading = false;
+      })
+      .addCase(createBoard.fulfilled, (state, action) => {
+        state.boards.push(action.payload);
+        state.activeBoard = action.payload;
+        toast.success('Board created');
+      })
+      .addCase(updateBoard.fulfilled, (state, action) => {
+        const index = state.boards.findIndex(b => b._id === action.payload._id);
+        if (index !== -1) {
+          state.boards[index] = action.payload;
         }
-      }
-    }
+        if (state.activeBoard?._id === action.payload._id) {
+          state.activeBoard = action.payload;
+        }
+        toast.success('Board updated');
+      })
+      .addCase(deleteBoard.fulfilled, (state, action) => {
+        state.boards = state.boards.filter(b => b._id !== action.payload);
+        if (state.activeBoard?._id === action.payload) {
+          state.activeBoard = state.boards[0] || null;
+        }
+        toast.success('Board deleted');
+      })
+      .addCase(fetchColumns.fulfilled, (state, action) => {
+        state.columns = action.payload.sort((a, b) => a.position - b.position);
+      })
+      .addCase(createColumn.fulfilled, (state, action) => {
+        state.columns.push(action.payload);
+        toast.success('Column created');
+      })
+      .addCase(updateColumn.fulfilled, (state, action) => {
+        const index = state.columns.findIndex(c => c._id === action.payload._id);
+        if (index !== -1) {
+          state.columns[index] = action.payload;
+        }
+        toast.success('Column updated');
+      })
+      .addCase(deleteColumn.fulfilled, (state, action) => {
+        state.columns = state.columns.filter(c => c._id !== action.payload);
+        toast.success('Column deleted');
+      })
+      .addCase(fetchTasks.fulfilled, (state, action) => {
+        state.tasks = action.payload.sort((a, b) => a.position - b.position);
+      })
+      .addCase(createTask.fulfilled, (state, action) => {
+        state.tasks.push(action.payload);
+        toast.success('Task created');
+      })
+      .addCase(updateTask.fulfilled, (state, action) => {
+        const index = state.tasks.findIndex(t => t._id === action.payload._id);
+        if (index !== -1) {
+          state.tasks[index] = action.payload;
+        }
+        toast.success('Task updated');
+      })
+      .addCase(moveTask.fulfilled, (state, action) => {
+        const index = state.tasks.findIndex(t => t._id === action.payload._id);
+        if (index !== -1) {
+          state.tasks[index] = action.payload;
+        }
+      })
+      .addCase(deleteTask.fulfilled, (state, action) => {
+        state.tasks = state.tasks.filter(t => t._id !== action.payload);
+        toast.success('Task deleted');
+      });
   },
 });
 
-export const {
-  loadUserData,
-  createBoard,
-  deleteBoard,
-  setActiveBoard,
-  updateBoardName,
-  addTask,
-  updateTask,
-  deleteTask,
-  moveTask,
-  reorderTasks,
-  addColumn,
-  updateColumn,
-  deleteColumn,
-  reorderColumns
-} = boardSlice.actions;
-
-// Selectors
-const selectBoardState = (state: { board: BoardSliceState }) => state.board;
-
-export const selectBoards = createSelector(
-  [selectBoardState],
-  (state) => state.boardIds.map(id => {
-    const board = state.boards[id];
-    if (!board) return null;
-    return { 
-      id, 
-      title: board.title, 
-      createdAt: board.createdAt 
-    };
-  }).filter((b): b is { id: string; title: string; createdAt: number } => b !== null)
-);
-
-export const selectActiveBoardId = createSelector(
-  [selectBoardState],
-  (state) => state.activeBoardId
-);
-
-export const selectActiveBoard = createSelector(
-  [selectBoardState, selectActiveBoardId],
-  (state, activeId) => activeId ? state.boards[activeId] : null
-);
-
-export const selectActiveBoardColumns = createSelector(
-  [selectActiveBoard],
-  (board) => board?.columns || []
-);
-
-export const selectActiveBoardTasks = createSelector(
-  [selectActiveBoard],
-  (board) => board?.tasks || []
-);
-
+export const { setActiveBoard, clearBoardData, optimisticMoveTask } = boardSlice.actions;
 export default boardSlice.reducer;

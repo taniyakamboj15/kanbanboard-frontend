@@ -1,58 +1,150 @@
-import { useState, useCallback, useMemo } from 'react';
-import { 
-  useSensor, 
-  useSensors, 
-  PointerSensor, 
-  KeyboardSensor,
-} from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
-import { useBoard } from '../../hooks/useBoard';
-import { useOverdueTasks } from '../../hooks/useOverdueTasks';
-import { handleDragEnd } from './utils/dragHandlers';
-import { Task, TaskFormData, ModalState, SortOption } from '../../types';
-import { SORT_COMPARATORS } from '../../constants/componentConfig';
+import { useEffect, useState } from 'react';
+import { useAppDispatch, useAppSelector } from '../../store/store';
+import {
+  fetchColumns,
+  fetchTasks,
+  createColumn,
+  updateColumn as updateColumnAction,
+  deleteColumn as deleteColumnAction,
+  createTask,
+  updateTask,
+  moveTask,
+  deleteTask,
+  optimisticMoveTask,
+} from '../../store/reducers/boardSlice';
+import { DragEndEvent, DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { TaskFormData } from '../../validators/task.validator';
 
-const INITIAL_MODAL_STATE: ModalState = {
-  mode: null,
-  taskId: null,
-};
+type ModalState = 
+  | { mode: 'idle' }
+  | { mode: 'create'; defaultColumnId: string }
+  | { mode: 'edit'; taskId: string }
+  | { mode: 'createColumn' }
+  | { mode: 'deleteTask'; taskId: string };
 
 export const useKanbanController = () => {
-  const [modalState, setModalState] = useState<ModalState>(INITIAL_MODAL_STATE);
+  const dispatch = useAppDispatch();
+  const { activeBoard, columns, tasks, isLoading } = useAppSelector((state) => state.board);
   const [activeId, setActiveId] = useState<string | null>(null);
-  
-  const { 
-    boardState, 
-    addTask, 
-    updateTask, 
-    deleteTask, 
-    moveTask, 
-    addColumn, 
-    updateColumn, 
-    deleteColumn,
-    reorderColumns
-  } = useBoard();
-  
-  const overdueTaskIds = useOverdueTasks();
+  const [modalState, setModalState] = useState<ModalState>({ mode: 'idle' });
+  const [filterText, setFilterText] = useState('');
+  const [sortBy, setSortBy] = useState<'priority' | 'date' | 'title' | 'manual'>('manual');
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 5,
+        distance: 8,
       },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
     })
   );
 
-  const handleOpenCreateModal = (columnId?: string) => {
-    setModalState({ 
-      mode: 'create', 
-      taskId: null,
-      defaultColumnId: columnId 
-    });
+  useEffect(() => {
+    if (activeBoard) {
+      dispatch(fetchColumns(activeBoard._id));
+      dispatch(fetchTasks(activeBoard._id));
+    }
+  }, [activeBoard, dispatch]);
+
+  // Filter and sort tasks
+  const filteredTasks = tasks.filter(task => {
+    if (!filterText) return true;
+    const searchLower = filterText.toLowerCase();
+    return (
+      task.title.toLowerCase().includes(searchLower) ||
+      task.description?.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const getPriorityWeight = (p: string) => {
+    switch (p) {
+      case 'urgent': return 4;
+      case 'high': return 3;
+      case 'medium': return 2;
+      case 'low': return 1;
+      default: return 0;
+    }
+  };
+
+  const sortedTasks = [...filteredTasks].sort((a, b) => {
+    switch (sortBy) {
+      case 'priority':
+        return getPriorityWeight(b.priority) - getPriorityWeight(a.priority); // Descending priority
+      case 'date':
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime(); // Ascending date
+      case 'title':
+        return a.title.localeCompare(b.title);
+      case 'manual':
+      default:
+        // Tasks are usually already sorted by position from backend, 
+        // but explicit sort helps if optimistic updates mess it up
+        return a.position - b.position;
+    }
+  });
+
+  const tasksByColumn = columns.map((column) => ({
+    column,
+    tasks: sortedTasks.filter(t => t.columnId === column._id),
+  }));
+
+  const editingTask = modalState.mode === 'edit' 
+    ? tasks.find(t => t._id === modalState.taskId) 
+    : null;
+
+  const activeTask = activeId ? tasks.find(t => t._id === activeId) || null : null;
+
+  const overdueTaskIds = new Set(
+    tasks
+      .filter(t => t.dueDate && new Date(t.dueDate) < new Date())
+      .map(t => t._id)
+  );
+
+  const onDragStart = (event: DragStartEvent) => {
+    setActiveId(event.active.id as string);
+  };
+
+  const onDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveId(null);
+
+    if (!over || !activeBoard) return;
+
+    const taskId = active.id as string;
+    let targetColumnId = over.id as string;
+
+    // Resolve target column if dropped over a task
+    const overTask = tasks.find(t => t._id === targetColumnId);
+    if (overTask) {
+      targetColumnId = overTask.columnId;
+    }
+
+    const task = tasks.find((t) => t._id === taskId);
+    if (!task) return;
+
+    if (task.columnId !== targetColumnId) {
+      dispatch(optimisticMoveTask({ taskId, targetColumnId }));
+
+      try {
+        await dispatch(
+          moveTask({
+            boardId: activeBoard._id,
+            taskId,
+            data: { targetColumnId },
+          })
+        ).unwrap();
+      } catch (error) {
+        dispatch(fetchTasks(activeBoard._id));
+      }
+    }
+  };
+
+  const handleDragCancel = () => {
+    setActiveId(null);
+  };
+
+  const handleOpenCreateModal = (columnId: string) => {
+    setModalState({ mode: 'create', defaultColumnId: columnId });
   };
 
   const handleOpenEditModal = (taskId: string) => {
@@ -60,134 +152,87 @@ export const useKanbanController = () => {
   };
 
   const handleCloseModal = () => {
-    setModalState(INITIAL_MODAL_STATE);
+    setModalState({ mode: 'idle' });
   };
 
   const handleOpenAddColumnModal = () => {
-    setModalState({ mode: 'createColumn', taskId: null });
+    setModalState({ mode: 'createColumn' });
   };
 
-  // --- CRUD Operations ---
-  const handleCreateColumn = (title: string, color: string) => {
-    addColumn(title, color);
+  const handleCreateColumn = async (title: string, color: string) => {
+    if (!activeBoard) return;
+    await dispatch(createColumn({ boardId: activeBoard._id, data: { title, color } })).unwrap();
     handleCloseModal();
   };
 
-  const handleCreateTask = (data: TaskFormData) => {
-    const newTask: Task = {
-      id: `task-${Date.now()}`,
-      title: data.title,
-      description: data.description,
-      dueDate: data.dueDate,
-      priority: data.priority,
-      labels: data.labels,
-      columnId: data.columnId,
-    };
-    addTask(newTask);
+  const handleCreateTask = async (taskData: Omit<TaskFormData, 'columnId' | 'assignee'>) => {
+    if (!activeBoard || modalState.mode !== 'create') return;
+    await dispatch(
+      createTask({
+        boardId: activeBoard._id,
+        data: {
+          ...taskData,
+          columnId: modalState.defaultColumnId,
+          labels: taskData.labels || [],
+        },
+      })
+    ).unwrap();
     handleCloseModal();
   };
 
-  const handleUpdateTask = (data: TaskFormData) => {
-    if (!modalState.taskId) return;
-    const existingTask = boardState.tasks.find((t) => t.id === modalState.taskId);
-    if (!existingTask) return;
-    
-    updateTask({
-      ...existingTask,
-      title: data.title,
-      description: data.description,
-      dueDate: data.dueDate,
-      priority: data.priority,
-      labels: data.labels,
-    });
+  const handleUpdateTask = async (taskData: Partial<Omit<TaskFormData, 'columnId' | 'assignee'>>) => {
+    if (!activeBoard || modalState.mode !== 'edit') return;
+    await dispatch(
+      updateTask({
+        boardId: activeBoard._id,
+        taskId: modalState.taskId,
+        data: {
+          ...taskData,
+          labels: taskData.labels || undefined,
+        },
+      })
+    ).unwrap();
     handleCloseModal();
   };
 
   const handleDeleteTask = () => {
-    if (!modalState.taskId) return;
-    setModalState(prev => ({ ...prev, mode: 'deleteTask' }));
+    if (modalState.mode === 'edit') {
+      setModalState({ mode: 'deleteTask', taskId: modalState.taskId });
+    }
   };
 
-  const confirmDeleteTask = () => {
-    if (!modalState.taskId) return;
-    deleteTask(modalState.taskId);
+  const confirmDeleteTask = async () => {
+    if (!activeBoard || modalState.mode !== 'deleteTask') return;
+    await dispatch(deleteTask({ boardId: activeBoard._id, taskId: modalState.taskId })).unwrap();
     handleCloseModal();
   };
 
-  // --- Drag & Drop ---
-  const onDragStart = useCallback((event: DragStartEvent) => {
-    setActiveId(event.active.id as string);
-  }, []);
+  const updateColumn = async (columnId: string, title: string) => {
+    if (!activeBoard) return;
+    await dispatch(updateColumnAction({ boardId: activeBoard._id, columnId, data: { title } })).unwrap();
+  };
 
-  const onDragEnd = useCallback((event: DragEndEvent) => {
-    const result = handleDragEnd(event, boardState.tasks, boardState.columns);
-    setActiveId(null);
-
-    if (!result) return;
-    
-    if (result.type === 'TASK') {
-      moveTask(result.taskId, result.targetColumnId, result.newIndex);
-      return;
-    } 
-    
-    if (result.type === 'COLUMN') {
-      reorderColumns(result.activeId, result.overId);
-    }
-  }, [boardState.tasks, boardState.columns, moveTask, reorderColumns]);
-
-  const handleDragCancel = useCallback(() => {
-    setActiveId(null);
-  }, []);
-
-
-  const [filterText, setFilterText] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>('manual');
-
-  const editingTask = modalState.taskId ? boardState.tasks.find((t) => t.id === modalState.taskId) : undefined;
-
-
-  const processedTasks = useMemo(() => {
-    let processed = [...boardState.tasks];
-
-    const searchString = filterText.trim().toLowerCase();
-    if (searchString) {
-      processed = processed.filter(t => 
-        t.title?.toLowerCase().includes(searchString) || 
-        t.description?.toLowerCase().includes(searchString) ||
-        t.priority?.toLowerCase().includes(searchString) ||
-        t.labels?.some(l => l?.toLowerCase().includes(searchString))
-      );
-    }
-
-    const comparator = SORT_COMPARATORS[sortBy] ?? SORT_COMPARATORS.manual;
-    return processed.sort(comparator);
-  }, [boardState.tasks, filterText, sortBy]);
-
-  const tasksByColumn = useMemo(
-    () => boardState.columns.map((column) => ({
-      column,
-      tasks: processedTasks.filter((task) => task.columnId === column.id),
-    })),
-    [boardState.columns, processedTasks]
-  );
-
-  const activeTask = activeId ? (boardState.tasks.find((t) => t.id === activeId) ?? null) : null;
+  const deleteColumn = async (columnId: string) => {
+    if (!activeBoard) return;
+    await dispatch(deleteColumnAction({ boardId: activeBoard._id, columnId })).unwrap();
+  };
 
   return {
-    modalState,
-    boardState,
-    sensors,
+    activeBoard,
+    columns,
+    tasks,
+    isLoading,
     activeId,
+    modalState,
+    sensors,
     overdueTaskIds,
     editingTask,
     tasksByColumn,
     activeTask,
-    // View State
     filterText,
     setFilterText,
     sortBy,
     setSortBy,
-    // Actions
     handleOpenCreateModal,
     handleOpenEditModal,
     handleCloseModal,
@@ -196,12 +241,11 @@ export const useKanbanController = () => {
     handleCreateTask,
     handleUpdateTask,
     handleDeleteTask,
-    confirmDeleteTask,
     onDragStart,
     onDragEnd,
     handleDragCancel,
-    // Direct Access (if needed)
     updateColumn,
     deleteColumn,
+    confirmDeleteTask,
   };
 };

@@ -31,7 +31,7 @@ export const BoardView = ({
   onUpdateColumn,
   onDeleteColumn,
 }: BoardViewProps) => {
-  const columnIds = tasksByColumn.map(c => c.column.id);
+  const columnIds = tasksByColumn.map(c => c.column._id);
 
 
   return (
@@ -48,8 +48,8 @@ export const BoardView = ({
             <div className="flex gap-8 h-full items-start">
               {tasksByColumn.map(({ column, tasks }) => (
                 <Column
-                  key={column.id}
-                  id={column.id}
+                  key={column._id}
+                  id={column._id}
                   title={column.title}
                   color={column.color}
                   tasks={tasks}
@@ -68,7 +68,7 @@ export const BoardView = ({
           {activeTask ? (
             <TaskCardInner 
               task={activeTask} 
-              isOverdue={overdueTaskIds.has(activeTask.id)}
+              isOverdue={overdueTaskIds.has(activeTask._id)}
               isOverlay
             />
           ) : null}

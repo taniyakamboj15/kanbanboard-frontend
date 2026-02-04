@@ -3,6 +3,7 @@ import { useKanbanController } from './useKanbanController';
 import { BoardToolbar } from './components/BoardToolbar';
 import { BoardView } from './components/BoardView';
 import { Modal } from '../../components/Modal';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 
 const TaskForm = lazy(() => import('../../components/TaskForm').then(m => ({ default: m.TaskForm })));
 const ColumnForm = lazy(() => import('../../components/ColumnForm').then(m => ({ default: m.ColumnForm })));
@@ -13,6 +14,8 @@ import { UI_TEXT } from '@/constants';
 
 export const KanbanBoard = () => {
   const {
+    isLoading,
+    columns,
     modalState,
     sensors,
     overdueTaskIds,
@@ -40,6 +43,10 @@ export const KanbanBoard = () => {
     deleteColumn,
     confirmDeleteTask,
   } = useKanbanController();
+
+  if (isLoading && !columns.length) {
+    return <LoadingSkeleton />;
+  }
 
   return (
     <>
@@ -80,7 +87,11 @@ export const KanbanBoard = () => {
             onSubmit={handleCreateTask} 
             onCancel={handleCloseModal} 
             submitLabel={UI_TEXT.GLOBAL.create('Task')}
-            defaultValues={modalState.defaultColumnId ? { columnId: modalState.defaultColumnId } : undefined}
+            defaultValues={
+              modalState.mode === 'create' 
+                ? { columnId: modalState.defaultColumnId } 
+                : undefined
+            }
           />
         </Suspense>
       </Modal>
